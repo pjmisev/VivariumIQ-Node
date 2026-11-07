@@ -130,8 +130,8 @@ cp .env.example .env
 
 Set at least the API and broker addresses:
 ```dotenv
-VIVARIUMIQ_API_URL=http://<api-host>:8000
-VIVARIUMIQ_MQTT_BROKER=<broker-host>
+VIVARIUMIQ_API_URL=https://vivariumiq.pjmisev.com
+VIVARIUMIQ_MQTT_BROKER=vivariumiq.pjmisev.com
 VIVARIUMIQ_MQTT_PORT=1883
 ```
 
@@ -139,7 +139,17 @@ Leave `VIVARIUMIQ_NODE_ID`, `VIVARIUMIQ_NODE_TOKEN`, `VIVARIUMIQ_EMAIL`, and `VI
 
 If the node runs on the Pi and the API runs on your laptop, use the laptop's LAN IP, not `localhost`.
 
-5. Run the interactive setup:
+5. In your local created .env, manually change the location to the correct details using a text editor like micro or vim
+
+```
+VIVARIUMIQ_NODE_NAME=johndoe-outdoor-garden
+VIVARIUMIQ_NODE_LOCATION=Dublin, Ireland
+
+VIVARIUMIQ_NODE_LATITUDE=53.32382908805492
+VIVARIUMIQ_NODE_LONGITUDE=-6.3176879781791895
+```
+
+6. Run the interactive setup:
 ```bash
 cd test
 python setup_node.py
