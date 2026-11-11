@@ -1,11 +1,11 @@
-# One-time registration for the vivariumiq weather node.
+# One-time registration for the VivariumIQ weather node.
 #
 # A node can only be created by a logged-in user. This script sends
 # POST /api/node with the owner's JWT in the Authorization header, then saves
 # the returned node id to the repository-root .env as VIVARIUMIQ_NODE_ID.
 #
 # Settings are read from .env:
-#   VIVARIUMIQ_API_URL        -- address of the vivariumiq API
+#   VIVARIUMIQ_API_URL        -- address of the VivariumIQ API
 #   VIVARIUMIQ_NODE_TOKEN     -- the JWT from /api/auth/login
 #   VIVARIUMIQ_NODE_NAME      -- a name for this node (1-100 characters)
 #   VIVARIUMIQ_NODE_LOCATION  -- optional human-readable location

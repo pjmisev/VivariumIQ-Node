@@ -1,4 +1,4 @@
-"""Central configuration for the vivariumiq weather node.
+"""Central configuration for the VivariumIQ weather node.
 
 Runtime settings live in the repository-root ``.env`` file. Import this module
 instead of defining API URLs, tokens, node ids, or broker addresses in each

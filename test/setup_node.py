@@ -1,4 +1,4 @@
-"""Interactive first-run setup for the vivariumiq weather node."""
+"""Interactive first-run setup for the VivariumIQ weather node."""
 
 from __future__ import annotations
 
@@ -224,7 +224,7 @@ def _ensure_authenticated():
         print(f"Authenticated as {user.get('username')} ({user.get('email')}).")
         return user
 
-    print("No valid vivariumiq login found.")
+    print("No valid VivariumIQ login found.")
     while True:
         choice = _ask_choice(
             "Log in or register a new account? [l/r/q]",

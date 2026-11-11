@@ -1,4 +1,4 @@
-# MQTT publisher for the vivariumiq weather node.
+# MQTT publisher for the VivariumIQ weather node.
 #
 # Every message is published to vivariumiq/<node_id>/<kind> and carries the owner's
 # JWT in the "token" field. The backend drops anything with a missing, expired,
