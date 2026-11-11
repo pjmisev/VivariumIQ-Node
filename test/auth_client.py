@@ -1,4 +1,4 @@
-"""HTTP authentication and JWT refresh helpers for the vivariumiq node."""
+"""HTTP authentication and JWT refresh helpers for the VivariumIQ node."""
 
 from __future__ import annotations
 
