@@ -29,7 +29,7 @@ The companion web application lives in the [VivariumIQ](https://github.com/pjmis
 The node talks to the backend over two transports:
 
 - **REST over HTTP(S)** is used to log in, register the account and node, and verify the saved JWT.
-- **MQTT over TLS (port 8883)** carries every reading, diagnostic, and heartbeat. `mqtt_client.py` enables TLS with the Pi's system CA store, so the broker's Let's Encrypt certificate and hostname are verified on every connection. The broker accepts anonymous connections, but the backend reads the JWT from a `token` field inside each payload and drops anything with a missing, expired, or mismatched token.
+- **MQTT over TLS (port 8883)** carries every reading, diagnostic, and heartbeat. `mqtt_client.py` enables TLS with the Pi's system CA store, so the broker's Let's Encrypt certificate and hostname are verified on every connection. The broker also requires a username and password (the username is this node's id), so an enclosure can only publish inside its own topic namespace. On top of that, the backend reads the JWT from a `token` field inside each payload and drops anything with a missing, expired, or mismatched token.
 
 ---
 
@@ -118,6 +118,7 @@ VivariumIQ-Node/
 To adhere strictly to project safety and security guidelines:
 
 - **Authentication:** Every MQTT payload carries the node's JWT in a `token` field. The backend drops any message with a missing, expired, or mismatched token, so the node account must match the account that registered the node. Account passwords are hashed by the API.
+- **Broker access:** The production broker disables anonymous connections and requires a username and password. The node authenticates with its own enclosure id as the username and an ACL only lets it write inside `vivariumiq/<node_id>/#`, so one enclosure cannot publish for another.
 - **Data in Transit:** The node publishes telemetry over MQTTS (TLS on port 8883) with certificate and hostname verification, and uses HTTPS for REST provisioning. Web traffic uses HTTPS with a custom domain.
 - **Data at Rest:** All secret keys, account credentials, and the node JWT are stored exclusively in the gitignored `.env` file, which is written with owner-only permissions (`600`). Nothing sensitive is hard-coded.
 - **Automatic Token Rotation:** The JWT is an HS256 token valid for 24 hours and is refreshed automatically before expiry, limiting the lifetime of any leaked credential.
@@ -360,6 +361,8 @@ Use `python -m node.setup_node --setup-only` to stop before step 8.
 | `VIVARIUMIQ_API_URL` | you |
 | `VIVARIUMIQ_MQTT_BROKER` | you |
 | `VIVARIUMIQ_MQTT_PORT` | you |
+| `VIVARIUMIQ_MQTT_USERNAME` | you (required when the broker needs authentication; use the node id) |
+| `VIVARIUMIQ_MQTT_PASSWORD` | you (the broker password for that username) |
 | `VIVARIUMIQ_EMAIL` | login/register prompt |
 | `VIVARIUMIQ_PASSWORD` | login/register prompt |
 | `VIVARIUMIQ_NODE_TOKEN` | `/api/auth/login` response |
@@ -421,6 +424,7 @@ Sensor failures are sent as `null` (or omitted) rather than a made-up value, and
 | Backend drops readings with `token is missing or wrong for node <id>` | Run `python -m node.setup_node` so the token belongs to the account that registered `VIVARIUMIQ_NODE_ID`. |
 | Backend drops readings with `node <id> does not exist` | Run `python -m node.setup_node` to register the node; do not use an id from another node. |
 | `could not send reading (TLS connection to broker failed)` | Check `VIVARIUMIQ_MQTT_BROKER` (must be `vivariumiq.pjmisev.com`, kept as a grey-cloud DNS record) and that Mosquitto is listening with TLS on `VIVARIUMIQ_MQTT_PORT` (8883). |
+| `could not send reading ... Not authorized` | The broker requires authentication. Set `VIVARIUMIQ_MQTT_USERNAME` (the node id) and `VIVARIUMIQ_MQTT_PASSWORD`, and add the matching user to the broker password file. |
 | Nothing arrives after 24 hours | Check that `VIVARIUMIQ_EMAIL` and `VIVARIUMIQ_PASSWORD` are still valid; the node refreshes the JWT one hour before expiry. |
 | `VIVARIUMIQ_NODE_TOKEN` or `VIVARIUMIQ_NODE_ID` missing from `.env` | Run `python -m node.setup_node` again. It reuses existing values and fills in missing ones. |
 
