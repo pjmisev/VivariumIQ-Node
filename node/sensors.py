@@ -1,6 +1,6 @@
 """Hardware access for the VivariumIQ node: DHT22, BMP280, and PIR.
 
-Wiring (Raspberry Pi 5):
+Wiring (Raspberry Pi 400):
     BMP280  -- software I2C: SDA GPIO17 (physical pin 11), SCL GPIO27 (pin 13)
     DHT22   -- single-wire data on GPIO4 (physical pin 7)
     PIR     -- single-wire digital out on GPIO22 (physical pin 15)

@@ -46,7 +46,7 @@ The node talks to the backend over two transports:
 
 ## Hardware Stack & Wiring Guide
 
-- **Microcontroller:** Raspberry Pi 5
+- **Microcontroller:** Raspberry Pi 400
 
 | Sensor | Protocol | GPIO Pins | Physical Connections |
 | :--- | :--- | :--- | :--- |
@@ -73,7 +73,7 @@ The node focuses strictly on raw data collection; the backend derives everything
 ## Technology Stack
 
 - **Language:** Python 3.10+
-- **Peripheral Libraries:** Adafruit CircuitPython (`board`, `busio`, `bitbangio`, `adafruit_bmp280`, `adafruit_dht`) with `gpiod` as the Raspberry Pi 5 GPIO backend for the PIR motion sensor
+- **Peripheral Libraries:** Adafruit CircuitPython (`board`, `busio`, `bitbangio`, `adafruit_bmp280`, `adafruit_dht`) with `gpiod` as the Raspberry Pi 400 GPIO backend for the PIR motion sensor
 - **Network Libraries:** `paho-mqtt` (MQTT publishing), `urllib` (REST login, registration, and auth checks)
 - **Configuration:** `python-dotenv` (loads the central `.env`)
 - **Runtime Utilities:** `getpass` (password prompts), `time`, `datetime` (UTC-enforced timestamping)
@@ -136,7 +136,7 @@ cd VivariumIQ-Node
 
 ### 2. Prerequisites
 
-- A Raspberry Pi 5 running Raspberry Pi OS with I2C interfaces enabled via `sudo raspi-config`.
+- A Raspberry Pi 400 running Raspberry Pi OS with I2C interfaces enabled via `sudo raspi-config`.
 - Python 3.10 or newer.
 - Physical wiring of the DHT22, BMP280, and PIR motion sensor modules according to the hardware stack pinout table above.
 - Access to the VivariumIQ API and MQTT broker. Their addresses go in the central `.env` file.
@@ -166,7 +166,7 @@ pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-`requirements.txt` installs Adafruit Blinka (`board`, `busio`, `bitbangio`), the BMP280 and DHT22 sensor drivers, `gpiod` for Raspberry Pi 5 GPIO (also used for the PIR motion sensor), `paho-mqtt`, and `python-dotenv`. If pip cannot find a `gpiod` wheel for your Python version, install the matching libgpiod development package from Raspberry Pi OS and retry.
+`requirements.txt` installs Adafruit Blinka (`board`, `busio`, `bitbangio`), the BMP280 and DHT22 sensor drivers, `gpiod` for Raspberry Pi 400 GPIO (also used for the PIR motion sensor), `paho-mqtt`, and `python-dotenv`. If pip cannot find a `gpiod` wheel for your Python version, install the matching libgpiod development package from Raspberry Pi OS and retry.
 
 On Raspberry Pi OS, make sure your user can access GPIO:
 
@@ -306,7 +306,7 @@ The container drives the GPIO and I2C peripherals directly, so `docker-compose.y
 
 ```yaml
     devices:
-      - /dev/gpiochip4:/dev/gpiochip4   # Pi 5 40-pin header
+      - /dev/gpiochip4:/dev/gpiochip4   # Pi 400 40-pin header
       - /dev/i2c-1:/dev/i2c-1
     group_add:
       - gpio
