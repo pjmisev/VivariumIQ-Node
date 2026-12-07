@@ -38,7 +38,7 @@ The node talks to the backend over two transports:
 - **Software Bit-Banged Barometer Bus:** Drives the BMP280 pressure sensor over a software I2C bus (`adafruit_bitbangio`) on its own pins, keeping it independent of the hardware I2C bus and any future peripherals.
 - **Fault-Tolerant Error Handling:** Implements independent `try/except` boundaries around every sensor call, returning `None` on failure so the continuous sampling loop remains active.
 - **Motion and Intrusion Detection:** Reads a PIR motion sensor over a single GPIO to report animal movement and tank-intrusion events.
-- **Raw Telemetry Output:** Captures unadjusted base metrics (`temperature`, `humidity`, absolute station `pressure`, and `motion`), leaving derivative math to the backend application.
+- **Raw Telemetry Output:** Captures unadjusted base metrics (`temperature`, `humidity`, absolute station `pressure`, and `motion_detected`), leaving derivative math to the backend application.
 - **Formatted Terminal Diagnostics:** Prints structured, columnar log lines with UTC ISO timestamps and sequential sample numbering.
 - **Seamless Provisioning and Token Refresh:** `setup_node.py` checks the saved login, guides the user through login or registration, registers the node, stores the JWT and credentials in `.env`, and the MQTT publisher renews the JWT automatically before it expires.
 
@@ -66,7 +66,7 @@ The node focuses strictly on raw data collection; the backend derives everything
 | :--- | :--- | :--- |
 | **DHT22** | `temperature` (°C), `humidity` (%) | Dew point, dew point spread, air comfort index |
 | **BMP280** | `pressure` (hPa absolute) | Relative sea-level pressure, altitude estimation, pressure trend |
-| **PIR** | `motion` (boolean) | Activity/occupancy events, intrusion alerts, biological activity index inputs |
+| **PIR** | `motion_detected` (boolean) | Activity/occupancy events, intrusion alerts, biological activity index inputs |
 
 ---
 
@@ -406,8 +406,8 @@ The telemetry loop (`node/telemetry.py`) prints samples to the terminal and addi
 
 | Topic | When | Payload |
 | :--- | :--- | :--- |
-| `vivariumiq/<node_id>/reading` | every sample (~3 s) | `temperature`, `humidity`, `pressure`, `motion`, `token` |
-| `vivariumiq/<node_id>/diagnostic` | every 10th successful reading | `uptime`, `motion_sensor_status`, `dht22_status`, `pressure_sensor_status`, `token` |
+| `vivariumiq/<node_id>/reading` | every sample (~3 s) | `temperature`, `humidity`, `pressure`, `motion_detected`, `token` |
+| `vivariumiq/<node_id>/diagnostic` | every 10th successful reading | `uptime`, `pir_status`, `dht22_status`, `pressure_sensor_status`, `token` |
 | `vivariumiq/<node_id>/heartbeat` | every 10th successful reading | `token` |
 
 Sensor failures are sent as `null` (or omitted) rather than a made-up value, and the loop keeps running if the broker is unreachable. The terminal will show `could not send reading (TLS connection to broker failed): ...` and retry on the next sample.

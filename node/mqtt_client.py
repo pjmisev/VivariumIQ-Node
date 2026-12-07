@@ -109,24 +109,24 @@ def _publish(kind, fields):
         return False
 
 
-def send_reading(temperature, humidity, pressure, motion):
+def send_reading(temperature, humidity, pressure, motion_detected):
     return _publish(
         "reading",
         {
             "temperature": temperature,
             "humidity": humidity,
             "pressure": pressure,
-            "motion": motion,
+            "motion_detected": motion_detected,
         },
     )
 
 
-def send_diagnostic(motion_ok, air_ok, pressure_ok):
+def send_diagnostic(pir_ok, air_ok, pressure_ok):
     return _publish(
         "diagnostic",
         {
             "uptime": int(time.monotonic() - _STARTED_AT),
-            "motion_sensor_status": motion_ok,
+            "pir_status": pir_ok,
             "dht22_status": air_ok,
             "pressure_sensor_status": pressure_ok,
         },
