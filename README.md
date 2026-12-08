@@ -51,8 +51,10 @@ The node talks to the backend over two transports:
 | Sensor | Protocol | GPIO Pins | Physical Connections |
 | :--- | :--- | :--- | :--- |
 | **QMP6988** (Pressure) | Hardware I2C | GPIO 2 (SDA), GPIO 3 (SCL) | VCC $\rightarrow$ Pin 1 (3.3V)<br>GND $\rightarrow$ Pin 6<br>SDA $\rightarrow$ Pin 3 (GPIO 2)<br>SCL $\rightarrow$ Pin 5 (GPIO 3) |
-| **DHT22** (Temp/Humidity) | Single-Wire Data | GPIO 4 | VCC $\rightarrow$ Pin 4 (5V)<br>DATA $\rightarrow$ Pin 7 *(with pull-up resistor to VCC)*<br>GND $\rightarrow$ Pin 14 |
-| **PIR** (Motion) | Single-Wire Digital | GPIO 22 | VCC $\rightarrow$ Pin 4 (5V)<br>OUT $\rightarrow$ Pin 15 (GPIO 22)<br>GND $\rightarrow$ Pin 6 |
+| **DHT22** (Temp/Humidity) | Single-Wire Data | GPIO 4 | VCC $\rightarrow$ Pin 17 (3.3V)<br>DATA $\rightarrow$ Pin 7 *(with 10 kΩ pull-up to 3.3V)*<br>GND $\rightarrow$ Pin 14 |
+| **PIR** (Motion) | Single-Wire Digital | GPIO 22 | VCC $\rightarrow$ Pin 2 (5V)<br>OUT $\rightarrow$ Pin 15 (GPIO 22)<br>GND $\rightarrow$ Pin 9 |
+
+> **Power notes:** Only the PIR needs 5V (Pin 2); the QMP6988 and DHT22 both run off the 3.3V rail (Pins 1 and 17), so no pin has to be fanned out. The DHT22 works at either 3.3V or 5V; keep its pull-up on 3.3V. If your DHT22 is the bare **4-pin** sensor (pins unmarked): Pin 1 = VCC, Pin 2 = DATA, Pin 3 = NC (leave unconnected), Pin 4 = GND, where Pin 1 is the leftmost with the grille facing you.
 
 > **QMP6988 notes:** It is a **3.3V** part, so with a Grove-to-DuPont adapter wire VCC to 3.3V (pin 1), not 5V. Its I2C address is `0x70` or `0x56` depending on the board's SDO pin; the driver probes both and uses the one that answers. Enable I2C via `sudo raspi-config` (Interface Options -> I2C), then confirm with `sudo i2cdetect -y 1` - it should show `70` or `56`. Grove signal wires are not colour-standard, so if nothing appears, swap SDA and SCL.
 
