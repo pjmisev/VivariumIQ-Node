@@ -98,7 +98,7 @@ def main():
                 temperature=air.get("temperature"),
                 humidity=air.get("humidity"),
                 pressure=press.get("pressure"),
-                motion=motion.get("motion"),
+                motion_detected=motion.get("motion"),
             ):
                 print(f"  sent reading #{seq}")
 
@@ -106,7 +106,7 @@ def main():
                     if mqtt_client.send_heartbeat():
                         print(f"  sent heartbeat #{seq}")
                     if mqtt_client.send_diagnostic(
-                        motion_ok=motion.get("motion") is not None,
+                        pir_ok=motion.get("motion") is not None,
                         air_ok=air.get("temperature") is not None,
                         pressure_ok=press.get("pressure") is not None,
                     ):

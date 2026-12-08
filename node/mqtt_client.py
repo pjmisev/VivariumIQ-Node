@@ -15,11 +15,14 @@
 # are unchanged.
 #
 # Settings are read from the repository-root .env:
-#   VIVARIUMIQ_MQTT_BROKER -- the broker hostname (vivariumiq.pjmisev.com)
-#   VIVARIUMIQ_MQTT_PORT   -- the Mosquitto TLS port (8883)
-#   VIVARIUMIQ_NODE_ID     -- the id returned by registration
-#   VIVARIUMIQ_NODE_TOKEN  -- the JWT from /api/auth/login; auth_client refreshes it
-#                        automatically before it expires
+#   VIVARIUMIQ_MQTT_BROKER   -- the broker hostname (vivariumiq.pjmisev.com)
+#   VIVARIUMIQ_MQTT_PORT     -- the Mosquitto TLS port (8883)
+#   VIVARIUMIQ_MQTT_USERNAME -- the broker username (the node id), required once
+#                              the broker sets allow_anonymous false
+#   VIVARIUMIQ_MQTT_PASSWORD -- the broker password for that username
+#   VIVARIUMIQ_NODE_ID       -- the id returned by registration
+#   VIVARIUMIQ_NODE_TOKEN    -- the JWT from /api/auth/login; auth_client refreshes it
+#                            automatically before it expires
 
 import json
 import time
@@ -41,7 +44,9 @@ def _settings():
         maximum=65535,
     )
     node_id = config.get_int("VIVARIUMIQ_NODE_ID", required=True, minimum=1)
-    return broker, port, node_id
+    username = config.get_str("VIVARIUMIQ_MQTT_USERNAME")
+    password = config.get_str("VIVARIUMIQ_MQTT_PASSWORD")
+    return broker, port, node_id, username, password
 
 
 def _new_client():
@@ -63,13 +68,16 @@ def _drop_client():
         _client = None
 
 
-def _get_client(broker, port):
+def _get_client(broker, port, username=None, password=None):
     global _client
     if _client is not None and _client.is_connected():
         return _client
 
     _drop_client()
     _client = _new_client()
+    # Broker authentication, when the broker requires it (allow_anonymous false).
+    if username:
+        _client.username_pw_set(username, password)
     # System CA store + hostname verification against the broker certificate.
     _client.tls_set()
     _client.connect(broker, port, 60)
@@ -79,7 +87,7 @@ def _get_client(broker, port):
 
 def _publish(kind, fields):
     try:
-        broker, port, node_id = _settings()
+        broker, port, node_id, username, password = _settings()
         token = auth_client.get_token()
     except (config.ConfigError, auth_client.AuthError) as error:
         print(f"could not send {kind}: {error}")
@@ -90,7 +98,7 @@ def _publish(kind, fields):
     topic = f"vivariumiq/{node_id}/{kind}"
 
     try:
-        client = _get_client(broker, port)
+        client = _get_client(broker, port, username, password)
         result = client.publish(topic, json.dumps(payload))
         if result.rc != mqtt.MQTT_ERR_SUCCESS:
             raise RuntimeError(f"publish returned code {result.rc}")
@@ -101,24 +109,24 @@ def _publish(kind, fields):
         return False
 
 
-def send_reading(temperature, humidity, pressure, motion):
+def send_reading(temperature, humidity, pressure, motion_detected):
     return _publish(
         "reading",
         {
             "temperature": temperature,
             "humidity": humidity,
             "pressure": pressure,
-            "motion": motion,
+            "motion_detected": motion_detected,
         },
     )
 
 
-def send_diagnostic(motion_ok, air_ok, pressure_ok):
+def send_diagnostic(pir_ok, air_ok, pressure_ok):
     return _publish(
         "diagnostic",
         {
             "uptime": int(time.monotonic() - _STARTED_AT),
-            "motion_sensor_status": motion_ok,
+            "pir_status": pir_ok,
             "dht22_status": air_ok,
             "pressure_sensor_status": pressure_ok,
         },
