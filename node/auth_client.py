@@ -127,8 +127,9 @@ def register_node(token, node_name, location_name=None, latitude=None, longitude
     return data
 
 
-def get_node(node_id):
-    _, data = _request_json("GET", f"{api_url()}/api/node/{node_id}")
+def get_node(node_id, token=None):
+    token = token or get_token()
+    _, data = _request_json("GET", f"{api_url()}/api/node/{node_id}", token=token)
     return data
 
 
