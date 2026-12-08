@@ -1,8 +1,9 @@
 # VivariumIQ node image -- runs the enclosure telemetry loop.
 #
-# The node talks to real hardware (DHT22, BMP280 over software I2C, and a PIR),
-# so the container must run with access to the Pi's GPIO and I2C devices. See
-# docker-compose.yml, which runs it privileged and mounts ./.env.
+# The node talks to real hardware (DHT22 and PIR over GPIO, the QMP6988
+# barometer over I2C), so the container must run with access to the Pi's GPIO
+# and I2C devices. See docker-compose.yml, which runs it privileged and mounts
+# ./.env.
 
 FROM python:3.11-slim-bookworm
 

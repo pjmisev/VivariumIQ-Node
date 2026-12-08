@@ -4,8 +4,9 @@ services:
     image: vivariumiq-node:latest
     container_name: vivariumiq-node
 
-    # The node drives GPIO directly (DHT22, software I2C for the BMP280, and the
-    # PIR), so it needs the Pi's hardware: /dev/gpiochip*, /dev/i2c-*, /dev/mem.
+    # The node drives GPIO and I2C directly (the DHT22 and PIR over GPIO, the
+    # QMP6988 barometer over I2C), so it needs the Pi's hardware:
+    # /dev/gpiochip*, /dev/i2c-*, and /dev/mem.
     privileged: true
 
     # .env is read and written in place (the JWT is refreshed periodically), so
