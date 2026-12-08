@@ -40,7 +40,7 @@ The node talks to the backend over two transports:
 - **Motion and Intrusion Detection:** Reads a PIR motion sensor over a single GPIO to report animal movement and tank-intrusion events.
 - **Raw Telemetry Output:** Captures unadjusted base metrics (`temperature`, `humidity`, absolute station `pressure`, and `motion_detected`), leaving derivative math to the backend application.
 - **Formatted Terminal Diagnostics:** Prints structured, columnar log lines with UTC ISO timestamps and sequential sample numbering.
-- **Seamless Provisioning and Token Refresh:** `setup_node.py` checks the saved login, guides the user through login or registration, registers the node, stores the JWT and credentials in `.env`, and the MQTT publisher renews the JWT automatically before it expires.
+- **Seamless Provisioning and Token Refresh:** `setup_node.py` checks the saved login, guides the user through login or registration, registers the node, stores the JWT plus the account and broker credentials in `.env`, and the MQTT publisher renews the JWT automatically before it expires.
 
 ---
 
@@ -206,6 +206,7 @@ The setup script will:
 - ask whether to log in or register if no valid login exists;
 - register the node when it is missing;
 - save the JWT, account credentials, and node id to `.env`;
+- set the broker username to the node id and prompt for the broker password;
 - start the sensor service in the foreground.
 
 To configure without starting the service, run:
@@ -350,9 +351,10 @@ The script:
 5. On registration, validates the username, email, and password, creates the account with `POST /api/user`, then logs in and saves the same values.
 6. Checks `VIVARIUMIQ_NODE_ID`; if it is missing or owned by another account, asks for the node name, location, and optional coordinates, then creates it with `POST /api/node`.
 7. Saves `VIVARIUMIQ_NODE_ID` and the node details to `.env`.
-8. Starts the telemetry loop (`python -m node`).
+8. Sets `VIVARIUMIQ_MQTT_USERNAME` to the node id and prompts for the broker password (press Enter to keep an existing value or to stay anonymous).
+9. Starts the telemetry loop (`python -m node`).
 
-Use `python -m node.setup_node --setup-only` to stop before step 8.
+Use `python -m node.setup_node --setup-only` to stop before step 9.
 
 ### What the setup writes to .env
 

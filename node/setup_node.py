@@ -1,4 +1,4 @@
-"""Interactive first-run setup for the VivariumIQ weather node."""
+"""Interactive first-run setup for the VivariumIQ node."""
 
 from __future__ import annotations
 
@@ -340,6 +340,45 @@ def _ensure_node(user):
     return new_node_id
 
 
+def _ensure_broker_credentials(node_id):
+    # The broker ACL authenticates every enclosure as its own node id, so the
+    # MQTT username must be the node id. The password is the one provisioned on
+    # the server (mosquitto_passwd / scripts/provision_broker_user.sh <id> <pw>);
+    # leave it blank only when the broker allows anonymous connections.
+    username = str(node_id)
+    current = config.get_str("VIVARIUMIQ_MQTT_USERNAME")
+    if current not in (None, username):
+        print(
+            f"VIVARIUMIQ_MQTT_USERNAME was {current}; setting it to the node id "
+            "to match the broker ACL."
+        )
+    config.save({"VIVARIUMIQ_MQTT_USERNAME": username})
+
+    if config.get_bool("VIVARIUMIQ_MQTT_TLS", config.DEFAULT_MQTT_TLS):
+        print(
+            f"Broker user set to {username}. Enter the password provisioned on "
+            f"the server for this node id."
+        )
+    else:
+        print(
+            f"Broker user set to {username}. The local broker is anonymous, so "
+            "the password can be left blank."
+        )
+
+    existing_password = config.get_str("VIVARIUMIQ_MQTT_PASSWORD")
+    prompt = "Broker password"
+    if existing_password:
+        prompt += " (Enter to keep the saved value)"
+    password = getpass.getpass(f"{prompt}: ")
+    if password:
+        config.save({"VIVARIUMIQ_MQTT_PASSWORD": password})
+        print("Saved the broker password to .env.")
+    elif existing_password:
+        print("Kept the saved broker password.")
+    else:
+        print("No broker password saved; the broker must allow anonymous connections.")
+
+
 def _start_service():
     print("Starting the sensor service. Press Ctrl+C to stop.")
     try:
@@ -359,7 +398,8 @@ def main(setup_only=False):
     print(f"API: {auth_client.api_url()}")
 
     user = _ensure_authenticated()
-    _ensure_node(user)
+    node_id = _ensure_node(user)
+    _ensure_broker_credentials(node_id)
 
     if setup_only:
         print("Setup complete. Run `python -m node` to start the service.")

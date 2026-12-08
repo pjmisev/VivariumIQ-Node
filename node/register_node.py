@@ -1,4 +1,4 @@
-# One-time registration for the VivariumIQ weather node.
+# One-time registration for the VivariumIQ node.
 #
 # A node can only be created by a logged-in user. This script sends
 # POST /api/node with the owner's JWT in the Authorization header, then saves
@@ -106,11 +106,12 @@ def register_node():
         print(f"API response: {body}")
         return None
 
-    config.save({"VIVARIUMIQ_NODE_ID": node_id})
+    config.save({"VIVARIUMIQ_NODE_ID": node_id, "VIVARIUMIQ_MQTT_USERNAME": node_id})
     print(f"node_name: {node.get('node_name', node_name)}")
     print(f"node_id:   {node_id}")
     print()
-    print("Saved VIVARIUMIQ_NODE_ID to .env.")
+    print("Saved VIVARIUMIQ_NODE_ID to .env and set VIVARIUMIQ_MQTT_USERNAME to the node id.")
+    print("Set VIVARIUMIQ_MQTT_PASSWORD to the password provisioned on the broker.")
     return node_id
 
 
