@@ -131,9 +131,15 @@ class QMP6988:
             self._device.write(bytes([register, value & 0xFF]))
 
     def _setup(self):
-        self._write(_QMP_RESET_REG, 0xE6)
-        time.sleep(0.02)
-        self._write(_QMP_RESET_REG, 0x00)
+        # soft reset is best-effort: a few QMP6988 boards NAK the reset write,
+        # but calibration and measurement still work without it
+        try:
+            self._write(_QMP_RESET_REG, 0xE6)
+            time.sleep(0.02)
+            self._write(_QMP_RESET_REG, 0x00)
+        except Exception as error:
+            print(f"QMP6988 reset skipped: {error}")
+        time.sleep(0.01)
         self._load_calibration()
         # normal mode, IIR filter x4, pressure oversampling x8, temperature x1
         self._write(_QMP_CTRLMEAS_REG, (self._read(_QMP_CTRLMEAS_REG, 1)[0] & 0xFC) | 0x03)
