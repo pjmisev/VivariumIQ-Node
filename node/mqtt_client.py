@@ -35,6 +35,18 @@ from . import auth_client, config
 
 _STARTED_AT = time.monotonic()
 _client = None
+_connected = False
+
+
+def _on_connect(client, userdata, flags, reason_code, properties=None):
+    # surface the CONNACK so a broker auth failure is reported instead of the
+    # message being quietly queued and dropped
+    global _connected
+    _connected = reason_code == 0
+    if reason_code == 0:
+        print("mqtt broker connection accepted")
+    else:
+        print(f"mqtt broker connection refused: {reason_code}")
 
 
 def _settings():
@@ -61,7 +73,8 @@ def _new_client():
 
 
 def _drop_client():
-    global _client
+    global _client, _connected
+    _connected = False
     if _client is not None:
         try:
             _client.loop_stop()
@@ -72,20 +85,26 @@ def _drop_client():
 
 
 def _get_client(broker, port, username=None, password=None, use_tls=True):
-    global _client
-    if _client is not None and _client.is_connected():
+    global _client, _connected
+    if _client is not None and _client.is_connected() and _connected:
         return _client
 
     _drop_client()
     _client = _new_client()
+    _client.on_connect = _on_connect
     # Broker authentication, when the broker requires it (allow_anonymous false).
     if username:
         _client.username_pw_set(username, password)
     if use_tls:
         # System CA store + hostname verification against the broker certificate.
         _client.tls_set()
+    _connected = False
     _client.connect(broker, port, 60)
     _client.loop_start()
+    # wait for the CONNACK so we know the broker accepted us before publishing
+    deadline = time.time() + 5
+    while not _connected and time.time() < deadline:
+        time.sleep(0.05)
     return _client
 
 
@@ -103,6 +122,11 @@ def _publish(kind, fields):
 
     try:
         client = _get_client(broker, port, username, password, use_tls)
+        if not _connected:
+            raise RuntimeError(
+                "broker refused the connection; check VIVARIUMIQ_MQTT_USERNAME/"
+                "VIVARIUMIQ_MQTT_PASSWORD"
+            )
         result = client.publish(topic, json.dumps(payload))
         if result.rc != mqtt.MQTT_ERR_SUCCESS:
             raise RuntimeError(f"publish returned code {result.rc}")
