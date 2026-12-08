@@ -40,7 +40,7 @@ The node talks to the backend over two transports:
 - **Motion and Intrusion Detection:** Reads a PIR motion sensor over a single GPIO to report animal movement and tank-intrusion events.
 - **Raw Telemetry Output:** Captures unadjusted base metrics (`temperature`, `humidity`, absolute station `pressure`, and `motion_detected`), leaving derivative math to the backend application.
 - **Formatted Terminal Diagnostics:** Prints structured, columnar log lines with UTC ISO timestamps and sequential sample numbering.
-- **Seamless Provisioning and Token Refresh:** `setup_node.py` checks the saved login, guides the user through login or registration, registers the node, stores the JWT plus the account and broker credentials in `.env`, and the MQTT publisher renews the JWT automatically before it expires.
+- **Seamless Provisioning and Token Refresh:** `setup_node.py` checks the saved login, guides the user through login or registration, registers the node, stores the JWT and account credentials in `.env`, fetches the broker credentials from the API automatically, and the MQTT publisher renews the JWT before it expires.
 
 ---
 
@@ -120,7 +120,7 @@ VivariumIQ-Node/
 To adhere strictly to project safety and security guidelines:
 
 - **Authentication:** Every MQTT payload carries the node's JWT in a `token` field. The backend drops any message with a missing, expired, or mismatched token, so the node account must match the account that registered the node. Account passwords are hashed by the API.
-- **Broker access:** The production broker disables anonymous connections and requires a username and password. The node authenticates with its own enclosure id as the username and an ACL only lets it write inside `vivariumiq/<node_id>/#`, so one enclosure cannot publish for another.
+- **Broker access:** The production broker disables anonymous connections and requires a username and password. The node fetches a publish-only broker account from the API during setup (over HTTPS, with its JWT), and an ACL only lets that account write to `vivariumiq/#`; the backend still checks the JWT in every payload, so a node cannot publish for another enclosure.
 - **Data in Transit:** The node publishes telemetry over MQTTS (TLS on port 8883) with certificate and hostname verification, and uses HTTPS for REST provisioning. Web traffic uses HTTPS with a custom domain.
 - **Data at Rest:** All secret keys, account credentials, and the node JWT are stored exclusively in the gitignored `.env` file, which is written with owner-only permissions (`600`). Nothing sensitive is hard-coded.
 - **Automatic Token Rotation:** The JWT is an HS256 token valid for 24 hours and is refreshed automatically before expiry, limiting the lifetime of any leaked credential.
@@ -208,7 +208,7 @@ The setup script will:
 - ask whether to log in or register if no valid login exists;
 - register the node when it is missing;
 - save the JWT, account credentials, and node id to `.env`;
-- set the broker username to the node id and prompt for the broker password;
+- fetch the broker credentials from the API;
 - start the sensor service in the foreground.
 
 To configure without starting the service, run:
@@ -353,7 +353,7 @@ The script:
 5. On registration, validates the username, email, and password, creates the account with `POST /api/user`, then logs in and saves the same values.
 6. Checks `VIVARIUMIQ_NODE_ID`; if it is missing or owned by another account, asks for the node name, location, and optional coordinates, then creates it with `POST /api/node`.
 7. Saves `VIVARIUMIQ_NODE_ID` and the node details to `.env`.
-8. Sets `VIVARIUMIQ_MQTT_USERNAME` to the node id and prompts for the broker password (press Enter to keep an existing value or to stay anonymous).
+8. Fetches the broker credentials from the API and saves them to `.env` (no prompt).
 9. Starts the telemetry loop (`python -m node`).
 
 Use `python -m node.setup_node --setup-only` to stop before step 9.
@@ -366,8 +366,8 @@ Use `python -m node.setup_node --setup-only` to stop before step 9.
 | `VIVARIUMIQ_MQTT_BROKER` | you |
 | `VIVARIUMIQ_MQTT_PORT` | you |
 | `VIVARIUMIQ_MQTT_TLS` | you (defaults to `true`; set `false` to connect to a plaintext local broker) |
-| `VIVARIUMIQ_MQTT_USERNAME` | you (required when the broker needs authentication; use the node id) |
-| `VIVARIUMIQ_MQTT_PASSWORD` | you (the broker password for that username) |
+| `VIVARIUMIQ_MQTT_USERNAME` | filled automatically by setup (fetched from the API) |
+| `VIVARIUMIQ_MQTT_PASSWORD` | filled automatically by setup (fetched from the API) |
 | `VIVARIUMIQ_EMAIL` | login/register prompt |
 | `VIVARIUMIQ_PASSWORD` | login/register prompt |
 | `VIVARIUMIQ_NODE_TOKEN` | `/api/auth/login` response |
@@ -429,7 +429,7 @@ Sensor failures are sent as `null` (or omitted) rather than a made-up value, and
 | Backend drops readings with `token is missing or wrong for node <id>` | Run `python -m node.setup_node` so the token belongs to the account that registered `VIVARIUMIQ_NODE_ID`. |
 | Backend drops readings with `node <id> does not exist` | Run `python -m node.setup_node` to register the node; do not use an id from another node. |
 | `could not send reading (TLS connection to broker failed)` | Check `VIVARIUMIQ_MQTT_BROKER` (must be `vivariumiq.pjmisev.com`, kept as a grey-cloud DNS record) and that Mosquitto is listening with TLS on `VIVARIUMIQ_MQTT_PORT` (8883). |
-| `could not send reading ... Not authorized` | The broker requires authentication. Set `VIVARIUMIQ_MQTT_USERNAME` (the node id) and `VIVARIUMIQ_MQTT_PASSWORD`, and add the matching user to the broker password file. |
+| `could not send reading ... Not authorized` | The broker rejected the credentials. Re-run `python -m node.setup_node` to fetch them again, and confirm `MQTT_DEVICE_USERNAME`/`MQTT_DEVICE_PASSWORD` are set on the server. |
 | Nothing arrives after 24 hours | Check that `VIVARIUMIQ_EMAIL` and `VIVARIUMIQ_PASSWORD` are still valid; the node refreshes the JWT one hour before expiry. |
 | `VIVARIUMIQ_NODE_TOKEN` or `VIVARIUMIQ_NODE_ID` missing from `.env` | Run `python -m node.setup_node` again. It reuses existing values and fills in missing ones. |
 

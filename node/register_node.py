@@ -20,7 +20,7 @@ import sys
 import urllib.error
 import urllib.request
 
-from . import config
+from . import auth_client, config
 
 PLACEHOLDER_TOKEN = "paste-your-jwt-token-here"
 
@@ -106,12 +106,23 @@ def register_node():
         print(f"API response: {body}")
         return None
 
-    config.save({"VIVARIUMIQ_NODE_ID": node_id, "VIVARIUMIQ_MQTT_USERNAME": node_id})
+    values = {"VIVARIUMIQ_NODE_ID": node_id}
+    try:
+        credentials = auth_client.get_mqtt_credentials(node_id, token=node_token)
+    except auth_client.ApiError as error:
+        print(f"Node registered, but could not fetch broker credentials: {error}")
+        credentials = {}
+    if credentials.get("username") and credentials.get("password"):
+        values["VIVARIUMIQ_MQTT_USERNAME"] = credentials["username"]
+        values["VIVARIUMIQ_MQTT_PASSWORD"] = credentials["password"]
+
+    config.save(values)
     print(f"node_name: {node.get('node_name', node_name)}")
     print(f"node_id:   {node_id}")
     print()
-    print("Saved VIVARIUMIQ_NODE_ID to .env and set VIVARIUMIQ_MQTT_USERNAME to the node id.")
-    print("Set VIVARIUMIQ_MQTT_PASSWORD to the password provisioned on the broker.")
+    print("Saved VIVARIUMIQ_NODE_ID to .env.")
+    if "VIVARIUMIQ_MQTT_PASSWORD" in values:
+        print("Saved the broker credentials to .env.")
     return node_id
 
 

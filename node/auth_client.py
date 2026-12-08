@@ -132,6 +132,12 @@ def get_node(node_id):
     return data
 
 
+def get_mqtt_credentials(node_id, token=None):
+    token = token or get_token()
+    _, data = _request_json("GET", f"{api_url()}/api/node/{node_id}/mqtt", token=token)
+    return data or {}
+
+
 def check_authentication(token=None):
     token = token or config.get_str("VIVARIUMIQ_NODE_TOKEN")
     if not token or token == PLACEHOLDER_TOKEN:

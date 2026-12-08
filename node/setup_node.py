@@ -341,42 +341,32 @@ def _ensure_node(user):
 
 
 def _ensure_broker_credentials(node_id):
-    # The broker ACL authenticates every enclosure as its own node id, so the
-    # MQTT username must be the node id. The password is the one provisioned on
-    # the server (mosquitto_passwd / scripts/provision_broker_user.sh <id> <pw>);
-    # leave it blank only when the broker allows anonymous connections.
-    username = str(node_id)
-    current = config.get_str("VIVARIUMIQ_MQTT_USERNAME")
-    if current not in (None, username):
-        print(
-            f"VIVARIUMIQ_MQTT_USERNAME was {current}; setting it to the node id "
-            "to match the broker ACL."
-        )
-    config.save({"VIVARIUMIQ_MQTT_USERNAME": username})
+    # The broker requires authentication, and the API hands the node its broker
+    # credentials over an authenticated request, so this is fully automatic -
+    # no prompt and no manual step on the server.
+    try:
+        credentials = auth_client.get_mqtt_credentials(node_id)
+    except auth_client.ApiError as error:
+        print(f"Could not fetch broker credentials: {error}")
+        if config.get_str("VIVARIUMIQ_MQTT_USERNAME"):
+            print("Keeping the broker credentials already saved in .env.")
+        else:
+            print("Set VIVARIUMIQ_MQTT_USERNAME and VIVARIUMIQ_MQTT_PASSWORD in .env manually.")
+        return
 
-    if config.get_bool("VIVARIUMIQ_MQTT_TLS", config.DEFAULT_MQTT_TLS):
-        print(
-            f"Broker user set to {username}. Enter the password provisioned on "
-            f"the server for this node id."
-        )
-    else:
-        print(
-            f"Broker user set to {username}. The local broker is anonymous, so "
-            "the password can be left blank."
-        )
+    username = credentials.get("username")
+    password = credentials.get("password")
+    if not username or not password:
+        print("The API did not return broker credentials; check MQTT_DEVICE_* on the server.")
+        return
 
-    existing_password = config.get_str("VIVARIUMIQ_MQTT_PASSWORD")
-    prompt = "Broker password"
-    if existing_password:
-        prompt += " (Enter to keep the saved value)"
-    password = getpass.getpass(f"{prompt}: ")
-    if password:
-        config.save({"VIVARIUMIQ_MQTT_PASSWORD": password})
-        print("Saved the broker password to .env.")
-    elif existing_password:
-        print("Kept the saved broker password.")
-    else:
-        print("No broker password saved; the broker must allow anonymous connections.")
+    config.save(
+        {
+            "VIVARIUMIQ_MQTT_USERNAME": username,
+            "VIVARIUMIQ_MQTT_PASSWORD": password,
+        }
+    )
+    print(f"Fetched and saved broker credentials (user {username}).")
 
 
 def _start_service():
