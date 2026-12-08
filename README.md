@@ -48,6 +48,8 @@ The node talks to the backend over two transports:
 
 ## Hardware Stack & Wiring Guide
 
+<img src="assets/VivariumIQ_Fritzing.png" alt="VivariumIQ node wiring diagram (Fritzing)" width="100%">
+
 - **Microcontroller:** Raspberry Pi 400
 
 | Sensor | Protocol | GPIO Pins | Physical Connections |
