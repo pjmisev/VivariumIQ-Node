@@ -1,3 +1,5 @@
+<img src="assets/VivariumI_Banner.png" alt="VivariumIQ" width="100%">
+
 # VivariumIQ Node
 
 VivariumIQ is a full-stack IoT remote monitoring and behavioral tracking system designed for exotic pet enclosures. This repository contains the **Raspberry Pi node (telemetry gateway)** that sits inside the enclosure, captures microclimate telemetry, atmospheric pressure, and motion, and streams it securely over an MQTT pub-sub broker to the cloud-hosted FastAPI backend, which computes a biological activity index and presents it through the web dashboard.
