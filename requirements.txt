@@ -1,5 +1,5 @@
 Adafruit-Blinka
-adafruit-circuitpython-bus-device
+adafruit-circuitpython-busdevice
 adafruit-circuitpython-dht
 gpiod>=2.2.2,<3
 paho-mqtt>=2.0
