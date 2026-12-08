@@ -1,7 +1,12 @@
+import os
+import sys
 import time
 
 import board
 import busio
+
+# make the node package importable when this script is run directly
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from node.sensors import QMP6988
 
