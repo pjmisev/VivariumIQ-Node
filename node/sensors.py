@@ -127,8 +127,12 @@ class QMP6988:
         return buffer
 
     def _write(self, register, value):
+        # Some Linux/Blinka I2C stacks NAK a standalone write to this sensor
+        # (Errno 121) while combined write-then-read transactions succeed, so
+        # piggyback a throwaway read on every register write.
+        buffer = bytearray(1)
         with self._device:
-            self._device.write(bytes([register, value & 0xFF]))
+            self._device.write_then_readinto(bytes([register, value & 0xFF]), buffer)
 
     def _setup(self):
         # soft reset is best-effort: a few QMP6988 boards NAK the reset write,
