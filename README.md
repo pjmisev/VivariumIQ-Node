@@ -15,7 +15,7 @@ The companion web application lives in the [VivariumIQ](https://github.com/pjmis
 **Sensor Array:**
 
 - **DHT22** temperature and humidity sensor for microclimate monitoring
-- **BMP280** barometer for atmospheric pressure and seasonal trend analysis
+- **QMP6988** barometer for atmospheric pressure and trend analysis
 - **PIR** motion sensor for animal movement and tank-intrusion detection
 
 **Communication Protocol:** MQTTS (TLS on port 8883) for telemetry, HTTPS for the API and front-end webpages
@@ -35,7 +35,7 @@ The node talks to the backend over two transports:
 
 ## Key Features
 
-- **Software Bit-Banged Barometer Bus:** Drives the BMP280 pressure sensor over a software I2C bus (`adafruit_bitbangio`) on its own pins, keeping it independent of the hardware I2C bus and any future peripherals.
+- **Compensated Barometer:** Drives the QMP6988 pressure sensor over the hardware I2C bus and applies its on-chip calibration coefficients, reporting pressure in hPa.
 - **Fault-Tolerant Error Handling:** Implements independent `try/except` boundaries around every sensor call, returning `None` on failure so the continuous sampling loop remains active.
 - **Motion and Intrusion Detection:** Reads a PIR motion sensor over a single GPIO to report animal movement and tank-intrusion events.
 - **Raw Telemetry Output:** Captures unadjusted base metrics (`temperature`, `humidity`, absolute station `pressure`, and `motion_detected`), leaving derivative math to the backend application.
@@ -50,11 +50,11 @@ The node talks to the backend over two transports:
 
 | Sensor | Protocol | GPIO Pins | Physical Connections |
 | :--- | :--- | :--- | :--- |
-| **BMP280** (Pressure) | Software I2C (Bitbangio) | GPIO 17 (SDA), GPIO 27 (SCL) | VCC $\rightarrow$ Pin 1 (3.3V)<br>GND $\rightarrow$ Pin 9<br>SCL $\rightarrow$ Pin 13<br>SDA $\rightarrow$ Pin 11 |
+| **QMP6988** (Pressure) | Hardware I2C | GPIO 2 (SDA), GPIO 3 (SCL) | VCC $\rightarrow$ Pin 1 (3.3V)<br>GND $\rightarrow$ Pin 6<br>SDA $\rightarrow$ Pin 3 (GPIO 2)<br>SCL $\rightarrow$ Pin 5 (GPIO 3) |
 | **DHT22** (Temp/Humidity) | Single-Wire Data | GPIO 4 | VCC $\rightarrow$ Pin 4 (5V)<br>DATA $\rightarrow$ Pin 7 *(with pull-up resistor to VCC)*<br>GND $\rightarrow$ Pin 14 |
 | **PIR** (Motion) | Single-Wire Digital | GPIO 22 | VCC $\rightarrow$ Pin 4 (5V)<br>OUT $\rightarrow$ Pin 15 (GPIO 22)<br>GND $\rightarrow$ Pin 6 |
 
-> **Pin conflict:** The PIR module's documentation suggests wiring `OUT` to physical pin 11 (GPIO 17), but that pin is already used by the BMP280 software I2C `SDA` line. Wire `OUT` to a free GPIO such as GPIO 22 (physical pin 15) instead, and set the matching pin in the sensor loop.
+> **QMP6988 notes:** It is a **3.3V** part, so with a Grove-to-DuPont adapter wire VCC to 3.3V (pin 1), not 5V. Its I2C address is `0x70` or `0x56` depending on the board's SDO pin; the driver probes both and uses the one that answers. Enable I2C via `sudo raspi-config` (Interface Options -> I2C), then confirm with `sudo i2cdetect -y 1` - it should show `70` or `56`. Grove signal wires are not colour-standard, so if nothing appears, swap SDA and SCL.
 
 ---
 
@@ -65,7 +65,7 @@ The node focuses strictly on raw data collection; the backend derives everything
 | Sensor | Reported Fields | Calculated / Derived on Backend |
 | :--- | :--- | :--- |
 | **DHT22** | `temperature` (°C), `humidity` (%) | Dew point, dew point spread, air comfort index |
-| **BMP280** | `pressure` (hPa absolute) | Relative sea-level pressure, altitude estimation, pressure trend |
+| **QMP6988** | `pressure` (hPa absolute) | Relative sea-level pressure, altitude estimation, pressure trend |
 | **PIR** | `motion_detected` (boolean) | Activity/occupancy events, intrusion alerts, biological activity index inputs |
 
 ---
@@ -73,7 +73,7 @@ The node focuses strictly on raw data collection; the backend derives everything
 ## Technology Stack
 
 - **Language:** Python 3.10+
-- **Peripheral Libraries:** Adafruit CircuitPython (`board`, `busio`, `bitbangio`, `adafruit_bmp280`, `adafruit_dht`) with `gpiod` as the Raspberry Pi 400 GPIO backend for the PIR motion sensor
+- **Peripheral Libraries:** Adafruit CircuitPython (`board`, `busio`, `adafruit_bus_device`, `adafruit_dht`) with `gpiod` as the Raspberry Pi 400 GPIO backend; the QMP6988 driver is a small in-repo port of the M5Stack reference implementation in `node/sensors.py`
 - **Network Libraries:** `paho-mqtt` (MQTT publishing), `urllib` (REST login, registration, and auth checks)
 - **Configuration:** `python-dotenv` (loads the central `.env`)
 - **Runtime Utilities:** `getpass` (password prompts), `time`, `datetime` (UTC-enforced timestamping)
@@ -98,13 +98,13 @@ VivariumIQ-Node/
 │   ├── config.py         # Loads and saves the central .env values
 │   ├── auth_client.py    # Login, registration, auth checks, and JWT refresh
 │   ├── mqtt_client.py    # MQTT publisher (readings, diagnostics, heartbeat)
-│   ├── sensors.py        # Opens and reads the DHT22, BMP280, and PIR
+│   ├── sensors.py        # Opens and reads the QMP6988, DHT22, and PIR
 │   ├── telemetry.py      # Main sampling and publishing loop
 │   ├── setup_node.py     # Interactive setup (`python -m node.setup_node`)
 │   └── register_node.py  # Non-interactive registration with an existing JWT
 │
 ├── tools/                # Standalone hardware test scripts
-│   ├── bmp280.py         # Quick BMP280 check
+│   ├── qmp6988.py        # Quick QMP6988 check
 │   ├── dht22.py          # Quick DHT22 check
 │   └── pir.py            # Quick PIR check
 │
@@ -138,18 +138,18 @@ cd VivariumIQ-Node
 
 - A Raspberry Pi 400 running Raspberry Pi OS with I2C interfaces enabled via `sudo raspi-config`.
 - Python 3.10 or newer.
-- Physical wiring of the DHT22, BMP280, and PIR motion sensor modules according to the hardware stack pinout table above.
+- Physical wiring of the DHT22, QMP6988, and PIR motion sensor modules according to the hardware stack pinout table above.
 - Access to the VivariumIQ API and MQTT broker. Their addresses go in the central `.env` file.
 - Optional: Docker with the Compose plugin, to run the node in a container (see [Running with Docker](#running-with-docker)).
 
 ### 3. Setup Instructions
 
-1. Install the MQTT broker and local client tools, start the services, and set them to start on boot:
+1. Enable I2C and install the I2C and MQTT client tools:
 
 ```bash
-sudo apt install -y mosquitto mosquitto-clients
-sudo systemctl enable --now mosquitto
-sudo systemctl enable mosquitto
+sudo raspi-config        # Interface Options -> I2C -> enable, then reboot
+sudo apt install -y i2c-tools mosquitto-clients
+sudo i2cdetect -y 1      # expect 70 or 56 for the QMP6988
 ```
 
 2. Create and activate a virtual environment in `VivariumIQ-Node/`:
@@ -166,7 +166,7 @@ pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-`requirements.txt` installs Adafruit Blinka (`board`, `busio`, `bitbangio`), the BMP280 and DHT22 sensor drivers, `gpiod` for Raspberry Pi 400 GPIO (also used for the PIR motion sensor), `paho-mqtt`, and `python-dotenv`. If pip cannot find a `gpiod` wheel for your Python version, install the matching libgpiod development package from Raspberry Pi OS and retry.
+`requirements.txt` installs Adafruit Blinka (`board`, `busio`), `adafruit_bus_device` for the I2C register access, the DHT22 driver, `gpiod` for the Raspberry Pi 400 GPIO (the PIR motion sensor), `paho-mqtt`, and `python-dotenv`. The QMP6988 driver ships in `node/sensors.py`. If pip cannot find a `gpiod` wheel for your Python version, install the matching libgpiod development package from Raspberry Pi OS and retry.
 
 On Raspberry Pi OS, make sure your user can access GPIO:
 
@@ -237,7 +237,7 @@ The standalone hardware checks in `tools/` are handy while wiring a sensor:
 
 ```bash
 python tools/dht22.py
-python tools/bmp280.py
+python tools/qmp6988.py
 python tools/pir.py
 ```
 
@@ -303,7 +303,7 @@ docker compose up -d --build     # rebuild and restart after a code change
 
 ### Hardware access
 
-The container drives the GPIO and I2C peripherals directly, so `docker-compose.yml` runs it `privileged`. That grants access to the host devices the node needs: `/dev/gpiochip*` for the PIR and the software-I2C BMP280, and `/dev/i2c-*` if you use the hardware I2C bus. To avoid `privileged`, replace it with an explicit device allow-list plus the `gpio`/`i2c` groups:
+The container drives the GPIO and I2C peripherals directly, so `docker-compose.yml` runs it `privileged`. That grants access to the host devices the node needs: `/dev/gpiochip*` for the PIR and `/dev/i2c-*` for the QMP6988. To avoid `privileged`, replace it with an explicit device allow-list plus the `gpio`/`i2c` groups:
 
 ```yaml
     devices:

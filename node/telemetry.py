@@ -1,6 +1,6 @@
 """VivariumIQ node telemetry loop.
 
-Reads the DHT22, BMP280, and PIR sensors on a fixed interval, prints a
+Reads the DHT22, QMP6988, and PIR sensors on a fixed interval, prints a
 formatted sample, and publishes readings, diagnostics, and heartbeats to the
 MQTT broker. Run with ``python -m node``.
 """
@@ -42,7 +42,7 @@ def print_sample(ts, seq, air, press, motion):
             ],
         ),
         (
-            "BMP280",
+            "QMP6988",
             [("pressure", fmt(press.get("pressure"), ".2f", "hPa"))],
         ),
         (
@@ -59,7 +59,7 @@ def print_sample(ts, seq, air, press, motion):
 
 
 def main():
-    i2c_sw, bmp, dht, pir = sensors.init_sensors()
+    i2c, qmp, dht, pir = sensors.init_sensors()
 
     print("Press Ctrl+C to stop.\n")
 
@@ -81,9 +81,9 @@ def main():
                 air = {}
 
             try:
-                press = sensors.read_bmp280(bmp) or {}
+                press = sensors.read_qmp6988(qmp) or {}
             except Exception as e:
-                print(f"BMP280 unexpected failure: {e}")
+                print(f"QMP6988 unexpected failure: {e}")
                 press = {}
 
             try:
@@ -117,7 +117,7 @@ def main():
         print("\nStopping.")
     finally:
         mqtt_client.close()
-        sensors.close_sensors(dht=dht, pir=pir, i2c_sw=i2c_sw)
+        sensors.close_sensors(dht=dht, pir=pir, i2c=i2c)
 
 
 if __name__ == "__main__":
