@@ -29,7 +29,7 @@ The companion web application lives in the [VivariumIQ](https://github.com/pjmis
 The node talks to the backend over two transports:
 
 - **REST over HTTP(S)** is used to log in, register the account and node, and verify the saved JWT.
-- **MQTT over TLS (port 8883)** carries every reading, diagnostic, and heartbeat. `mqtt_client.py` enables TLS with the Pi's system CA store, so the broker's Let's Encrypt certificate and hostname are verified on every connection. The broker also requires a username and password (the username is this node's id), so an enclosure can only publish inside its own topic namespace. On top of that, the backend reads the JWT from a `token` field inside each payload and drops anything with a missing, expired, or mismatched token.
+- **MQTT over TLS (port 8883)** carries every reading, diagnostic, and heartbeat. `mqtt_client.py` enables TLS with the Pi's system CA store, so the broker's Let's Encrypt certificate and hostname are verified on every connection. The broker also requires a username and password (the username is this node's id), so an enclosure can only publish inside its own topic namespace. On top of that, the backend reads the JWT from a `token` field inside each payload and drops anything with a missing, expired, or mismatched token. Set `VIVARIUMIQ_MQTT_TLS=false` to connect without TLS to a plaintext broker, such as the local Docker Compose broker on `127.0.0.1:1883`.
 
 ---
 
@@ -361,6 +361,7 @@ Use `python -m node.setup_node --setup-only` to stop before step 8.
 | `VIVARIUMIQ_API_URL` | you |
 | `VIVARIUMIQ_MQTT_BROKER` | you |
 | `VIVARIUMIQ_MQTT_PORT` | you |
+| `VIVARIUMIQ_MQTT_TLS` | you (defaults to `true`; set `false` to connect to a plaintext local broker) |
 | `VIVARIUMIQ_MQTT_USERNAME` | you (required when the broker needs authentication; use the node id) |
 | `VIVARIUMIQ_MQTT_PASSWORD` | you (the broker password for that username) |
 | `VIVARIUMIQ_EMAIL` | login/register prompt |

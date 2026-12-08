@@ -1,4 +1,4 @@
-"""Central configuration for the VivariumIQ weather node.
+"""Central configuration for the VivariumIQ node.
 
 Runtime settings live in the repository-root ``.env`` file. Import this module
 instead of defining API URLs, tokens, node ids, or broker addresses in each
@@ -33,6 +33,7 @@ DEFAULT_API_URL = "http://localhost:8000"
 # proxy on, port 8883 never reaches Mosquitto.
 DEFAULT_MQTT_BROKER = "vivariumiq.pjmisev.com"
 DEFAULT_MQTT_PORT = 8883
+DEFAULT_MQTT_TLS = True
 DEFAULT_NODE_NAME = "pi5-outdoor"
 DEFAULT_READ_INTERVAL_S = 60.0
 
@@ -86,6 +87,23 @@ def get_int(
     if maximum is not None and value > maximum:
         raise ConfigError(f"{name} must be at most {maximum}, got {value}")
     return value
+
+
+def get_bool(
+    name: str,
+    default: bool = False,
+    *,
+    required: bool = False,
+) -> bool:
+    raw = get_str(name, None, required=required)
+    if raw is None:
+        return default
+    value = raw.strip().lower()
+    if value in {"1", "true", "yes", "on"}:
+        return True
+    if value in {"0", "false", "no", "off"}:
+        return False
+    raise ConfigError(f"{name} must be a boolean, got {raw!r}")
 
 
 def get_float(

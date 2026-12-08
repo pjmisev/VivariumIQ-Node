@@ -1,22 +1,24 @@
-# MQTT publisher for the VivariumIQ weather node.
+# MQTT publisher for the VivariumIQ node.
 #
 # Every message is published to vivariumiq/<node_id>/<kind> and carries the owner's
 # JWT in the "token" field. The backend drops anything with a missing, expired,
 # or wrong token, so keep the node account in sync with the account that
 # registered this node.
 #
-# The connection to the broker uses TLS on port 8883. tls_set() with no
-# arguments trusts the Pi's system CA store and verifies the broker's Let's
-# Encrypt certificate, including the hostname, so the broker address must be
-# the DNS-only (grey cloud) hostname vivariumiq.pjmisev.com pointing straight at
-# the EC2 IP. The record must stay un-proxied: Cloudflare only proxies
-# HTTP(S), so with the proxy on, port 8883 never reaches Mosquitto. TLS is
-# transport-level only; payload format, topics, and the JWT-in-payload auth
-# are unchanged.
+# The connection to the broker uses TLS by default. tls_set() with no arguments
+# trusts the Pi's system CA store and verifies the broker's Let's Encrypt
+# certificate, including the hostname, so the broker address must be the DNS-only
+# (grey cloud) hostname vivariumiq.pjmisev.com pointing straight at the EC2 IP.
+# The record must stay un-proxied: Cloudflare only proxies HTTP(S), so with the
+# proxy on, port 8883 never reaches Mosquitto. Set VIVARIUMIQ_MQTT_TLS=false to
+# talk to a plaintext local broker (for example the Docker Compose broker on
+# 127.0.0.1:1883). TLS is transport-level only; payload format, topics and the
+# JWT-in-payload auth are unchanged.
 #
 # Settings are read from the repository-root .env:
 #   VIVARIUMIQ_MQTT_BROKER   -- the broker hostname (vivariumiq.pjmisev.com)
-#   VIVARIUMIQ_MQTT_PORT     -- the Mosquitto TLS port (8883)
+#   VIVARIUMIQ_MQTT_PORT     -- the Mosquitto port (8883 with TLS, 1883 without)
+#   VIVARIUMIQ_MQTT_TLS      -- "true" (default) to connect over TLS, "false" for a plaintext broker
 #   VIVARIUMIQ_MQTT_USERNAME -- the broker username (the node id), required once
 #                              the broker sets allow_anonymous false
 #   VIVARIUMIQ_MQTT_PASSWORD -- the broker password for that username
@@ -46,7 +48,8 @@ def _settings():
     node_id = config.get_int("VIVARIUMIQ_NODE_ID", required=True, minimum=1)
     username = config.get_str("VIVARIUMIQ_MQTT_USERNAME")
     password = config.get_str("VIVARIUMIQ_MQTT_PASSWORD")
-    return broker, port, node_id, username, password
+    tls = config.get_bool("VIVARIUMIQ_MQTT_TLS", config.DEFAULT_MQTT_TLS)
+    return broker, port, node_id, username, password, tls
 
 
 def _new_client():
@@ -68,7 +71,7 @@ def _drop_client():
         _client = None
 
 
-def _get_client(broker, port, username=None, password=None):
+def _get_client(broker, port, username=None, password=None, use_tls=True):
     global _client
     if _client is not None and _client.is_connected():
         return _client
@@ -78,8 +81,9 @@ def _get_client(broker, port, username=None, password=None):
     # Broker authentication, when the broker requires it (allow_anonymous false).
     if username:
         _client.username_pw_set(username, password)
-    # System CA store + hostname verification against the broker certificate.
-    _client.tls_set()
+    if use_tls:
+        # System CA store + hostname verification against the broker certificate.
+        _client.tls_set()
     _client.connect(broker, port, 60)
     _client.loop_start()
     return _client
@@ -87,7 +91,7 @@ def _get_client(broker, port, username=None, password=None):
 
 def _publish(kind, fields):
     try:
-        broker, port, node_id, username, password = _settings()
+        broker, port, node_id, username, password, use_tls = _settings()
         token = auth_client.get_token()
     except (config.ConfigError, auth_client.AuthError) as error:
         print(f"could not send {kind}: {error}")
@@ -98,7 +102,7 @@ def _publish(kind, fields):
     topic = f"vivariumiq/{node_id}/{kind}"
 
     try:
-        client = _get_client(broker, port, username, password)
+        client = _get_client(broker, port, username, password, use_tls)
         result = client.publish(topic, json.dumps(payload))
         if result.rc != mqtt.MQTT_ERR_SUCCESS:
             raise RuntimeError(f"publish returned code {result.rc}")
