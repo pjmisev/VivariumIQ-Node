@@ -58,11 +58,24 @@ def print_sample(ts, seq, air, press, motion):
     print()
 
 
+def read_dht22_with_retries(dht, attempts=3, delay_s=2.0):
+    # the DHT22 is timing sensitive and a single read often fails, so try a few
+    # times (respecting its ~2s minimum interval) and keep the first good one
+    for attempt in range(1, attempts + 1):
+        reading = sensors.read_dht22(dht, quiet=True)
+        if reading is not None:
+            return reading
+        if attempt < attempts:
+            time.sleep(delay_s)
+    return None
+
+
 def main():
     i2c, qmp, dht, pir = sensors.init_sensors()
 
     print("Press Ctrl+C to stop.\n")
 
+    dht_cache = {}  # last good DHT22 reading, so a failed read still reports
     seq = 0
     try:
         while True:
@@ -75,10 +88,17 @@ def main():
 
             # Safely query each sensor independently with try/except fallbacks
             try:
-                air = sensors.read_dht22(dht) or {}
+                reading = read_dht22_with_retries(dht)
             except Exception as e:
                 print(f"DHT22 unexpected failure: {e}")
-                air = {}
+                reading = None
+            if reading is not None:
+                dht_cache = reading
+                air_ok = True
+            else:
+                air_ok = False
+                print("DHT22 gave no reading; carrying the last good value")
+            air = dht_cache
 
             try:
                 press = sensors.read_qmp6988(qmp) or {}
@@ -107,7 +127,7 @@ def main():
                         print(f"  sent heartbeat #{seq}")
                     if mqtt_client.send_diagnostic(
                         pir_ok=motion.get("motion") is not None,
-                        air_ok=air.get("temperature") is not None,
+                        air_ok=air_ok,
                         pressure_ok=press.get("pressure") is not None,
                     ):
                         print(f"  sent diagnostic #{seq}")

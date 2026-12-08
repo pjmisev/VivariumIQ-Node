@@ -224,7 +224,7 @@ def init_sensors():
     return i2c, qmp, dht, pir
 
 
-def read_dht22(device):
+def read_dht22(device, quiet=False):
     try:
         return {
             "temperature": device.temperature,
@@ -232,7 +232,8 @@ def read_dht22(device):
         }
     except Exception as error:
         # Catches RuntimeErrors and any hardware dropouts gracefully
-        print(f"DHT22 read error: {error}")
+        if not quiet:
+            print(f"DHT22 read error: {error}")
         return None
 
 
